@@ -107,4 +107,12 @@ class AuthenticateTest extends TestCase
     {
         $this->getJson('/api/user')->assertUnauthorized();
     }
+
+    public function test_unauthenticated_api_requests_get_json_401_even_without_accept_header(): void
+    {
+        // redirected to a login page — the API always answers in JSON.
+        $this->get('/api/user')
+            ->assertUnauthorized()
+            ->assertJsonPath('message', 'Unauthenticated.');
+    }
 }
