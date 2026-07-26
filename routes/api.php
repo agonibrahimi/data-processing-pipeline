@@ -13,6 +13,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::get('/pipeline/all', [PipelineController::class, 'all']);
+    Route::post('/pipelines/run/{pipeline}', [PipelineController::class, 'run']);
 
     Route::apiResource('pipelines', PipelineController::class)
         ->except(['index']);

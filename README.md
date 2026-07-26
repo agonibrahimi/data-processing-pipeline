@@ -79,6 +79,7 @@ Authorization: Bearer <token>
 | GET | `/api/pipelines/{id}` | ✔ | Show one pipeline with its nodes |
 | PUT/PATCH | `/api/pipelines/{id}` | ✔ | Update a pipeline; sending `nodes` replaces the node list |
 | DELETE | `/api/pipelines/{id}` | ✔ | Delete a pipeline and its nodes |
+| POST | `/api/pipelines/run/{id}` | ✔ | Execute a pipeline and return the transformed data |
 
 Example create payload — node order in the array is execution order:
 
@@ -97,5 +98,38 @@ Example create payload — node order in the array is execution order:
 ```
 
 Node types: `import`, `transform`, `filter`, `sort`, `export`. Error policy `on_error`: `halt` (stop on a failing node) or `skip` (ignore the failing node and continue).
+
+### Running a pipeline
+
+`POST /api/pipelines/run/{id}` executes the nodes in order — each node's output is the next node's input — and returns the final documents plus a per-node trace:
+
+```json
+{
+  "data": [ { "name": "CLEO", "age": 30 }, { "name": "ANA", "age": 22 } ],
+  "trace": [
+    { "position": 0, "type": "import",    "status": "ok", "documents_in": 0, "documents_out": 4 },
+    { "position": 1, "type": "transform", "status": "ok", "documents_in": 4, "documents_out": 4 },
+    { "position": 2, "type": "filter",    "status": "ok", "documents_in": 4, "documents_out": 3 },
+    { "position": 3, "type": "sort",      "status": "ok", "documents_in": 3, "documents_out": 3 },
+    { "position": 4, "type": "export",    "status": "ok", "documents_in": 3, "documents_out": 3 }
+  ]
+}
+```
+
+On a failing node: with `on_error: halt` the response is a `422` with a friendly message naming the node (remaining nodes show `not_run` in the trace); with `on_error: skip` the failing node is ignored and its input flows to the next node (`failed` in the trace, run still succeeds).
+
+### Seeded demo pipelines
+
+The seeder creates five runnable pipelines covering every source, destination and error policy:
+
+| ID | Name | Demonstrates |
+|---|---|---|
+| 1 | Adult users by age | file import → transform → filter → sort → file export |
+| 2 | Database users report | **database import** (users table) → transform → sort → file export |
+| 3 | Public API users | **HTTP API import** (jsonplaceholder.typicode.com — needs internet) |
+| 4 | Salary raise | number transforms (multiply + round) → **database export** (`demo_processed_salaries` table) |
+| 5 | Skip policy demo | a deliberately faulty node under `on_error: skip` — run succeeds, node bypassed (see `trace`) |
+
+After authenticating, try `POST /api/pipelines/run/1` (or 2–5). After running #4, check the `demo_processed_salaries` table.
 
 *(This table grows as features are added.)*

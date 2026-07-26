@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ErrorPolicy;
 use App\Enums\NodeType;
 use App\Models\Pipeline;
 use App\Models\Role;
@@ -29,11 +30,12 @@ class DatabaseSeeder extends Seeder
         ]);
         $testUser->roles()->attach($admin);
 
-        User::factory()->create([
+        $eddie = User::factory()->create([
             'name' => 'Eddie Editor',
             'username' => 'editor',
             'email' => 'editor@example.com',
-        ])->roles()->attach([$editor->id, $basic->id]);
+        ]);
+        $eddie->roles()->attach([$editor->id, $basic->id]);
 
         User::factory()->create([
             'name' => 'Basic Bob',
@@ -41,28 +43,83 @@ class DatabaseSeeder extends Seeder
             'email' => 'basic@example.com',
         ])->roles()->attach($basic);
 
-        $this->seedDemoPipeline($testUser);
+        $this->writeDemoInputFiles();
+        $this->seedDemoPipelines($testUser, $eddie);
     }
 
     /**
-     * A demo pipeline showing every node type.
+     * Demo pipelines covering every source, destination and error policy.
      */
-    private function seedDemoPipeline(User $owner): void
+    private function seedDemoPipelines(User $testUser, User $eddie): void
     {
+        // 1. File import → transform → filter → sort → file export.
+        $this->createPipeline($testUser, 'Adult users by age',
+            'Imports users from a JSON file, uppercases names, keeps adults, sorts by age, exports to demo/output.json.',
+            ErrorPolicy::Halt, [
+                [NodeType::Import, ['source' => 'file', 'path' => 'demo/users.json']],
+                [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
+                [NodeType::Filter, ['field' => 'age', 'operator' => '>=', 'value' => 18]],
+                [NodeType::Sort, ['field' => 'age', 'direction' => 'desc']],
+                [NodeType::Export, ['destination' => 'file', 'path' => 'demo/output.json']],
+            ]);
+
+        // 2. Database import → transform → sort → file export.
+        $this->createPipeline($testUser, 'Database users report',
+            'Imports all rows from the users table, uppercases names, sorts alphabetically, exports to demo/users-report.json.',
+            ErrorPolicy::Halt, [
+                [NodeType::Import, ['source' => 'database', 'table' => 'users']],
+                [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
+                [NodeType::Sort, ['field' => 'name', 'direction' => 'asc']],
+                [NodeType::Export, ['destination' => 'file', 'path' => 'demo/users-report.json']],
+            ]);
+
+        // 3. HTTP API import → transform → sort (needs internet at run time).
+        $this->createPipeline($eddie, 'Public API users',
+            'Imports users from jsonplaceholder.typicode.com (HTTP source), uppercases names, sorts them. Requires internet access when run.',
+            ErrorPolicy::Halt, [
+                [NodeType::Import, ['source' => 'http_api', 'url' => 'https://jsonplaceholder.typicode.com/users']],
+                [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
+                [NodeType::Sort, ['field' => 'name', 'direction' => 'asc']],
+            ]);
+
+        // 4. File import → number/array transforms → sort → database export.
+        $this->createPipeline($eddie, 'Salary raise (database export)',
+            'Imports salaries from a JSON file, applies a 10% raise rounded to 2 decimals, sorts by salary, exports into the demo_processed_salaries table.',
+            ErrorPolicy::Halt, [
+                [NodeType::Import, ['source' => 'file', 'path' => 'demo/salaries.json']],
+                [NodeType::Transform, ['field' => 'salary', 'operation' => 'multiply', 'value' => 1.1]],
+                [NodeType::Transform, ['field' => 'salary', 'operation' => 'round', 'precision' => 2]],
+                [NodeType::Sort, ['field' => 'salary', 'direction' => 'desc']],
+                [NodeType::Export, ['destination' => 'database', 'table' => 'demo_processed_salaries']],
+            ]);
+
+        // 5. A deliberately broken node under the "skip" policy.
+        $this->createPipeline($testUser, 'Skip policy demo (faulty node)',
+            'The second node is misconfigured (multiply without a value). With on_error=skip the pipeline still succeeds and the faulty node is bypassed.',
+            ErrorPolicy::Skip, [
+                [NodeType::Import, ['source' => 'file', 'path' => 'demo/users.json']],
+                [NodeType::Transform, ['field' => 'age', 'operation' => 'multiply']],
+                [NodeType::Filter, ['field' => 'age', 'operator' => '>=', 'value' => 18]],
+            ]);
+    }
+
+    /**
+     * @param  array<int, array{0: NodeType, 1: array<string, mixed>}>  $nodes
+     */
+    private function createPipeline(
+        User $owner,
+        string $name,
+        string $description,
+        ErrorPolicy $onError,
+        array $nodes,
+    ): void {
         $pipeline = Pipeline::factory()
             ->for($owner, 'owner')
             ->create([
-                'name' => 'Demo: adult users by age',
-                'description' => 'Imports users from a JSON file, uppercases names, keeps adults, sorts by age, exports the result.',
+                'name' => $name,
+                'description' => $description,
+                'on_error' => $onError,
             ]);
-
-        $nodes = [
-            [NodeType::Import, ['source' => 'file', 'path' => 'demo/users.json']],
-            [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
-            [NodeType::Filter, ['field' => 'age', 'operator' => '>=', 'value' => 18]],
-            [NodeType::Sort, ['field' => 'age', 'direction' => 'desc']],
-            [NodeType::Export, ['destination' => 'file', 'path' => 'demo/output.json']],
-        ];
 
         foreach ($nodes as $index => [$type, $config]) {
             $pipeline->nodes()->create([
@@ -71,5 +128,27 @@ class DatabaseSeeder extends Seeder
                 'config' => $config,
             ]);
         }
+    }
+
+    private function writeDemoInputFiles(): void
+    {
+        $directory = storage_path('app/demo');
+
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+
+        file_put_contents($directory.'/users.json', json_encode([
+            ['name' => 'ana', 'age' => 22],
+            ['name' => 'bob', 'age' => 17],
+            ['name' => 'cleo', 'age' => 30],
+            ['name' => 'dan', 'age' => 41],
+        ], JSON_PRETTY_PRINT));
+
+        file_put_contents($directory.'/salaries.json', json_encode([
+            ['name' => 'ana', 'salary' => 42000, 'skills' => ['php', 'laravel']],
+            ['name' => 'bob', 'salary' => 38500.50, 'skills' => ['js', 'react', 'js']],
+            ['name' => 'cleo', 'salary' => 55250.75, 'skills' => ['go']],
+        ], JSON_PRETTY_PRINT));
     }
 }

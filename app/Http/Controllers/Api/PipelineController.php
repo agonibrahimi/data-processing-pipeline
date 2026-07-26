@@ -7,6 +7,7 @@ use App\Http\Requests\Pipeline\StorePipelineRequest;
 use App\Http\Requests\Pipeline\UpdatePipelineRequest;
 use App\Http\Resources\PipelineResource;
 use App\Models\Pipeline;
+use App\Services\PipelineRunner;
 use App\Services\PipelineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class PipelineController extends Controller
 {
     public function __construct(
         private readonly PipelineService $pipelines,
+        private readonly PipelineRunner $runner,
     ) {}
 
     /**
@@ -78,5 +80,27 @@ class PipelineController extends Controller
         $this->pipelines->delete($pipeline);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Execute a pipeline and return the transformed data.
+     *
+     * POST /api/pipelines/run/{pipeline}
+     */
+    public function run(Pipeline $pipeline): JsonResponse
+    {
+        $result = $this->runner->run($pipeline);
+
+        if (! $result->succeeded()) {
+            return response()->json([
+                'message' => $result->error,
+                'trace' => $result->traceToArray(),
+            ], 422);
+        }
+
+        return response()->json([
+            'data' => $result->documents,
+            'trace' => $result->traceToArray(),
+        ]);
     }
 }
