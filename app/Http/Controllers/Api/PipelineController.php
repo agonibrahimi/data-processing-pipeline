@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Pipeline\SearchPipelinesRequest;
 use App\Http\Requests\Pipeline\StorePipelineRequest;
 use App\Http\Requests\Pipeline\UpdatePipelineRequest;
 use App\Http\Resources\PipelineResource;
 use App\Models\Pipeline;
 use App\Services\PipelineRunner;
+use App\Services\PipelineSearch\PipelineSearchService;
 use App\Services\PipelineService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,21 +20,35 @@ class PipelineController extends Controller
     public function __construct(
         private readonly PipelineService $pipelines,
         private readonly PipelineRunner $runner,
+        private readonly PipelineSearchService $search,
     ) {}
 
     /**
      * List the pipelines visible to the user, including their nodes.
+     * Optional, freely combinable search criteria:
+     *   ?name=...            name contains
+     *   ?node_type=sort      has a node of this type
+     *   ?field=...&value=... attribute search (name, description, on_error)
+     *   ?per_page=10         opt-in pagination (default: full list)
      *
      * GET /api/pipeline/all
      */
-    public function all(Request $request): AnonymousResourceCollection
+    public function all(SearchPipelinesRequest $request): AnonymousResourceCollection
     {
-        $pipelines = Pipeline::query()
-            ->visibleTo($request->user())
-            ->with(['nodes', 'owner', 'permissions.role'])
-            ->get();
+        $query = $this->search->apply(
+            Pipeline::query()
+                ->visibleTo($request->user())
+                ->with(['nodes', 'owner', 'permissions.role']),
+            $request->validated(),
+        );
 
-        return PipelineResource::collection($pipelines);
+        if ($request->filled('per_page')) {
+            return PipelineResource::collection(
+                $query->paginate($request->integer('per_page'))->withQueryString()
+            );
+        }
+
+        return PipelineResource::collection($query->get());
     }
 
     /**

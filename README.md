@@ -74,7 +74,7 @@ Authorization: Bearer <token>
 |---|---|---|---|
 | POST | `/api/authenticate` | — | Log in, receive an API token |
 | GET | `/api/user` | ✔ | Current authenticated user |
-| GET | `/api/pipeline/all` | ✔ | List all pipelines, including their nodes |
+| GET | `/api/pipeline/all` | ✔ | List visible pipelines (incl. nodes), with optional search criteria |
 | POST | `/api/pipelines` | ✔ | Create a pipeline with ordered nodes |
 | GET | `/api/pipelines/{id}` | ✔ | Show one pipeline with its nodes |
 | PUT/PATCH | `/api/pipelines/{id}` | ✔ | Update a pipeline; sending `nodes` replaces the node list |
@@ -117,6 +117,22 @@ Node types: `import`, `transform`, `filter`, `sort`, `export`. Error policy `on_
 ```
 
 On a failing node: with `on_error: halt` the response is a `422` with a friendly message naming the node (remaining nodes show `not_run` in the trace); with `on_error: skip` the failing node is ignored and its input flows to the next node (`failed` in the trace, run still succeeds).
+
+### Searching pipelines
+
+`GET /api/pipeline/all` accepts optional criteria — each narrows the result, and they combine freely (logical AND):
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `name` | `?name=salary` | name contains the text |
+| `node_type` | `?node_type=sort` | pipeline has at least one node of this type |
+| `field` + `value` | `?field=on_error&value=skip` | attribute search; `name`/`description` match partially, `on_error` exactly |
+
+| `per_page` | `?per_page=10&page=2` | opt-in pagination (1–100); without it the full list is returned |
+
+Combined: `GET /api/pipeline/all?name=users&node_type=export&field=on_error&value=halt`
+
+Search only covers pipelines the caller is allowed to see.
 
 ### Roles & permissions
 
