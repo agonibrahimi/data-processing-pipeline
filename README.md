@@ -74,5 +74,28 @@ Authorization: Bearer <token>
 |---|---|---|---|
 | POST | `/api/authenticate` | — | Log in, receive an API token |
 | GET | `/api/user` | ✔ | Current authenticated user |
+| GET | `/api/pipeline/all` | ✔ | List all pipelines, including their nodes |
+| POST | `/api/pipelines` | ✔ | Create a pipeline with ordered nodes |
+| GET | `/api/pipelines/{id}` | ✔ | Show one pipeline with its nodes |
+| PUT/PATCH | `/api/pipelines/{id}` | ✔ | Update a pipeline; sending `nodes` replaces the node list |
+| DELETE | `/api/pipelines/{id}` | ✔ | Delete a pipeline and its nodes |
+
+Example create payload — node order in the array is execution order:
+
+```json
+{
+  "name": "Adults by age",
+  "on_error": "halt",
+  "nodes": [
+    { "type": "import",    "config": { "source": "file", "path": "demo/users.json" } },
+    { "type": "transform", "config": { "field": "name", "operation": "uppercase" } },
+    { "type": "filter",    "config": { "field": "age", "operator": ">=", "value": 18 } },
+    { "type": "sort",      "config": { "field": "age", "direction": "desc" } },
+    { "type": "export",    "config": { "destination": "file", "path": "demo/output.json" } }
+  ]
+}
+```
+
+Node types: `import`, `transform`, `filter`, `sort`, `export`. Error policy `on_error`: `halt` (stop on a failing node) or `skip` (ignore the failing node and continue).
 
 *(This table grows as features are added.)*
