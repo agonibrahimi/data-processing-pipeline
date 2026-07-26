@@ -48,7 +48,12 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Demo pipelines covering every source, destination and error policy.
+     * Demo pipelines covering every source, destination, error policy
+     * and permission shape. Access rules ("all" = every role):
+     *
+     *   #1 read: all, execute: Editor        #4 write+execute: Admin
+     *   #2 read: Basic                       #5 private (owner only)
+     *   #3 read: all
      */
     private function seedDemoPipelines(User $testUser, User $eddie): void
     {
@@ -61,7 +66,7 @@ class DatabaseSeeder extends Seeder
                 [NodeType::Filter, ['field' => 'age', 'operator' => '>=', 'value' => 18]],
                 [NodeType::Sort, ['field' => 'age', 'direction' => 'desc']],
                 [NodeType::Export, ['destination' => 'file', 'path' => 'demo/output.json']],
-            ]);
+            ], [[null, 'read'], ['Editor', 'execute']]);
 
         // 2. Database import → transform → sort → file export.
         $this->createPipeline($testUser, 'Database users report',
@@ -71,7 +76,7 @@ class DatabaseSeeder extends Seeder
                 [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
                 [NodeType::Sort, ['field' => 'name', 'direction' => 'asc']],
                 [NodeType::Export, ['destination' => 'file', 'path' => 'demo/users-report.json']],
-            ]);
+            ], [['Basic', 'read']]);
 
         // 3. HTTP API import → transform → sort (needs internet at run time).
         $this->createPipeline($eddie, 'Public API users',
@@ -80,7 +85,7 @@ class DatabaseSeeder extends Seeder
                 [NodeType::Import, ['source' => 'http_api', 'url' => 'https://jsonplaceholder.typicode.com/users']],
                 [NodeType::Transform, ['field' => 'name', 'operation' => 'uppercase']],
                 [NodeType::Sort, ['field' => 'name', 'direction' => 'asc']],
-            ]);
+            ], [[null, 'read']]);
 
         // 4. File import → number/array transforms → sort → database export.
         $this->createPipeline($eddie, 'Salary raise (database export)',
@@ -91,20 +96,21 @@ class DatabaseSeeder extends Seeder
                 [NodeType::Transform, ['field' => 'salary', 'operation' => 'round', 'precision' => 2]],
                 [NodeType::Sort, ['field' => 'salary', 'direction' => 'desc']],
                 [NodeType::Export, ['destination' => 'database', 'table' => 'demo_processed_salaries']],
-            ]);
+            ], [['Admin', 'write'], ['Admin', 'execute']]);
 
-        // 5. A deliberately broken node under the "skip" policy.
+        // 5. A deliberately broken node under the "skip" policy — owner only.
         $this->createPipeline($testUser, 'Skip policy demo (faulty node)',
             'The second node is misconfigured (multiply without a value). With on_error=skip the pipeline still succeeds and the faulty node is bypassed.',
             ErrorPolicy::Skip, [
                 [NodeType::Import, ['source' => 'file', 'path' => 'demo/users.json']],
                 [NodeType::Transform, ['field' => 'age', 'operation' => 'multiply']],
                 [NodeType::Filter, ['field' => 'age', 'operator' => '>=', 'value' => 18]],
-            ]);
+            ], []);
     }
 
     /**
      * @param  array<int, array{0: NodeType, 1: array<string, mixed>}>  $nodes
+     * @param  array<int, array{0: ?string, 1: string}>  $permissions  [roleName|null, access]
      */
     private function createPipeline(
         User $owner,
@@ -112,6 +118,7 @@ class DatabaseSeeder extends Seeder
         string $description,
         ErrorPolicy $onError,
         array $nodes,
+        array $permissions = [],
     ): void {
         $pipeline = Pipeline::factory()
             ->for($owner, 'owner')
@@ -126,6 +133,13 @@ class DatabaseSeeder extends Seeder
                 'sort_order' => $index,
                 'type' => $type,
                 'config' => $config,
+            ]);
+        }
+
+        foreach ($permissions as [$roleName, $access]) {
+            $pipeline->permissions()->create([
+                'role_id' => $roleName === null ? null : Role::where('name', $roleName)->value('id'),
+                'access' => $access,
             ]);
         }
     }

@@ -90,9 +90,9 @@ class PipelineCrudTest extends TestCase
 
     public function test_a_pipeline_can_be_shown_with_its_nodes(): void
     {
-        $this->actingAsUser();
+        $user = $this->actingAsUser();
 
-        $pipeline = Pipeline::factory()->create();
+        $pipeline = Pipeline::factory()->for($user, 'owner')->create();
         PipelineNode::factory()->for($pipeline)->create(['sort_order' => 1, 'type' => 'export']);
         PipelineNode::factory()->for($pipeline)->create(['sort_order' => 0, 'type' => 'import']);
 
@@ -112,9 +112,9 @@ class PipelineCrudTest extends TestCase
 
     public function test_pipeline_all_returns_pipelines_with_nodes(): void
     {
-        $this->actingAsUser();
+        $user = $this->actingAsUser();
 
-        Pipeline::factory()->count(2)->create()
+        Pipeline::factory()->count(2)->for($user, 'owner')->create()
             ->each(fn (Pipeline $p) => PipelineNode::factory()->for($p)->create());
 
         $this->getJson('/api/pipeline/all')
@@ -125,9 +125,9 @@ class PipelineCrudTest extends TestCase
 
     public function test_updating_a_pipeline_replaces_its_nodes(): void
     {
-        $this->actingAsUser();
+        $user = $this->actingAsUser();
 
-        $pipeline = Pipeline::factory()->create(['name' => 'Old name']);
+        $pipeline = Pipeline::factory()->for($user, 'owner')->create(['name' => 'Old name']);
         PipelineNode::factory()->for($pipeline)->count(3)->create();
 
         $response = $this->putJson("/api/pipelines/{$pipeline->id}", [
@@ -148,9 +148,9 @@ class PipelineCrudTest extends TestCase
 
     public function test_updating_without_nodes_keeps_existing_nodes(): void
     {
-        $this->actingAsUser();
+        $user = $this->actingAsUser();
 
-        $pipeline = Pipeline::factory()->create();
+        $pipeline = Pipeline::factory()->for($user, 'owner')->create();
         PipelineNode::factory()->for($pipeline)->count(2)->create();
 
         $this->patchJson("/api/pipelines/{$pipeline->id}", ['name' => 'Renamed'])
@@ -161,9 +161,9 @@ class PipelineCrudTest extends TestCase
 
     public function test_a_pipeline_can_be_deleted_with_its_nodes(): void
     {
-        $this->actingAsUser();
+        $user = $this->actingAsUser();
 
-        $pipeline = Pipeline::factory()->create();
+        $pipeline = Pipeline::factory()->for($user, 'owner')->create();
         PipelineNode::factory()->for($pipeline)->count(2)->create();
 
         $this->deleteJson("/api/pipelines/{$pipeline->id}")->assertNoContent();

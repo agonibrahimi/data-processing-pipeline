@@ -14,6 +14,8 @@ class PipelineRunTest extends TestCase
 
     private string $fixtureDir;
 
+    private User $user;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,7 +32,8 @@ class PipelineRunTest extends TestCase
             ['name' => 'cleo', 'age' => 30],
         ]));
 
-        Sanctum::actingAs(User::factory()->create());
+        $this->user = User::factory()->create();
+        Sanctum::actingAs($this->user);
     }
 
     protected function tearDown(): void
@@ -46,7 +49,7 @@ class PipelineRunTest extends TestCase
      */
     private function makePipeline(array $nodes, string $onError = 'halt'): Pipeline
     {
-        $pipeline = Pipeline::factory()->create(['on_error' => $onError]);
+        $pipeline = Pipeline::factory()->for($this->user, 'owner')->create(['on_error' => $onError]);
 
         foreach ($nodes as $index => $node) {
             $pipeline->nodes()->create([

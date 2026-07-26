@@ -24,6 +24,7 @@ class PipelineResource extends JsonResource
             'on_error' => $this->on_error,
             'owner' => UserResource::make($this->whenLoaded('owner')),
             'nodes' => PipelineNodeResource::collection($this->whenLoaded('nodes')),
+            'permissions' => PipelinePermissionResource::collection($this->whenLoaded('permissions')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

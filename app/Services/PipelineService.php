@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Pipeline;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ class PipelineService
             $pipeline->save();
 
             $this->saveNodes($pipeline, $data['nodes'] ?? []);
+            $this->savePermissions($pipeline, $data['permissions'] ?? []);
 
             return $pipeline->load('nodes');
         });
@@ -39,6 +41,11 @@ class PipelineService
             if (array_key_exists('nodes', $data)) {
                 $pipeline->nodes()->delete();
                 $this->saveNodes($pipeline, $data['nodes']);
+            }
+
+            if (array_key_exists('permissions', $data)) {
+                $pipeline->permissions()->delete();
+                $this->savePermissions($pipeline, $data['permissions']);
             }
 
             return $pipeline->refresh()->load('nodes');
@@ -65,6 +72,25 @@ class PipelineService
                 'sort_order' => $index,
                 'type' => $node['type'],
                 'config' => $node['config'] ?? [],
+            ]);
+        }
+    }
+
+    /**
+     * Persist access rules. A null role name means "all roles".
+     *
+     * @param  array<int, array{role: ?string, access: string}>  $permissions
+     */
+    private function savePermissions(Pipeline $pipeline, array $permissions): void
+    {
+        $roleIdsByName = Role::pluck('id', 'name');
+
+        foreach ($permissions as $permission) {
+            $pipeline->permissions()->create([
+                'role_id' => $permission['role'] === null
+                    ? null
+                    : $roleIdsByName[$permission['role']],
+                'access' => $permission['access'],
             ]);
         }
     }

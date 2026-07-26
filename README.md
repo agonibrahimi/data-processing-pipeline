@@ -118,17 +118,50 @@ Node types: `import`, `transform`, `filter`, `sort`, `export`. Error policy `on_
 
 On a failing node: with `on_error: halt` the response is a `422` with a friendly message naming the node (remaining nodes show `not_run` in the trace); with `on_error: skip` the failing node is ignored and its input flows to the next node (`failed` in the trace, run still succeeds).
 
+### Roles & permissions
+
+Access to pipelines is data-driven — users have roles (`Admin` / `Editor` / `Basic` are seeded, any can be created), and each pipeline carries access rules per role:
+
+- `read` — view the pipeline; `write` — modify/delete it (**write implies read**); `execute` — run it
+- `"role": null` in a rule means **all roles**
+- the **owner** always has full access; everyone else needs a matching rule (403 otherwise)
+- `GET /api/pipeline/all` only returns pipelines the caller can at least read
+
+Rules are set on create/update:
+
+```json
+{
+  "name": "Shared pipeline",
+  "nodes": [ ... ],
+  "permissions": [
+    { "role": "Editor", "access": "write" },
+    { "role": "Editor", "access": "execute" },
+    { "role": null,     "access": "read" }
+  ]
+}
+```
+
+Demo users to try in Postman (all with password `password`): `testuser` (Admin), `editor` (Editor + Basic), `basic` (Basic). For example: pipeline 1 is readable by every role but only `testuser` (owner) and Editors may run it; pipeline 5 is private to its owner; `basic` can run nothing.
+
 ### Seeded demo pipelines
 
 The seeder creates five runnable pipelines covering every source, destination and error policy:
 
-| ID | Name | Demonstrates |
+| ID | Name | Owner | Demonstrates | Access rules |
+|---|---|---|---|---|
+| 1 | Adult users by age | testuser | file import → transform → filter → sort → file export | read: **all roles**, execute: Editor |
+| 2 | Database users report | testuser | **database import** (users table) → transform → sort → file export | read: Basic |
+| 3 | Public API users | editor | **HTTP API import** (jsonplaceholder.typicode.com — needs internet) | read: **all roles** |
+| 4 | Salary raise | editor | number transforms (multiply + round) → **database export** (`demo_processed_salaries` table) | write + execute: Admin |
+| 5 | Skip policy demo | testuser | a deliberately faulty node under `on_error: skip` — run succeeds, node bypassed (see `trace`) | none — owner only |
+
+Which gives each demo user this view (owners always have full access):
+
+| Logged in as | Sees in `/api/pipeline/all` | May run |
 |---|---|---|
-| 1 | Adult users by age | file import → transform → filter → sort → file export |
-| 2 | Database users report | **database import** (users table) → transform → sort → file export |
-| 3 | Public API users | **HTTP API import** (jsonplaceholder.typicode.com — needs internet) |
-| 4 | Salary raise | number transforms (multiply + round) → **database export** (`demo_processed_salaries` table) |
-| 5 | Skip policy demo | a deliberately faulty node under `on_error: skip` — run succeeds, node bypassed (see `trace`) |
+| `testuser` (Admin) | 1, 2, 3, 4, 5 | 1, 2, 5 (owner) + 4 (Admin execute) |
+| `editor` (Editor + Basic) | 1, 2, 3, 4 | 3, 4 (owner) + 1 (Editor execute) |
+| `basic` (Basic) | 1, 2, 3 | none (403) |
 
 After authenticating, try `POST /api/pipelines/run/1` (or 2–5). After running #4, check the `demo_processed_salaries` table.
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pipeline;
 
+use App\Enums\AccessLevel;
 use App\Enums\ErrorPolicy;
 use App\Enums\NodeType;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,6 +34,9 @@ class StorePipelineRequest extends FormRequest
             'nodes' => ['present', 'array'],
             'nodes.*.type' => ['required', Rule::enum(NodeType::class)],
             'nodes.*.config' => ['sometimes', 'array'],
+            'permissions' => ['sometimes', 'array'],
+            'permissions.*.role' => ['present', 'nullable', 'string', 'exists:roles,name'],
+            'permissions.*.access' => ['required', Rule::enum(AccessLevel::class)],
         ];
     }
 }

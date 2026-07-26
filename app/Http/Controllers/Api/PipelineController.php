@@ -12,6 +12,7 @@ use App\Services\PipelineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 class PipelineController extends Controller
 {
@@ -21,21 +22,22 @@ class PipelineController extends Controller
     ) {}
 
     /**
-     * List all pipelines, including their nodes.
+     * List the pipelines visible to the user, including their nodes.
      *
      * GET /api/pipeline/all
      */
     public function all(Request $request): AnonymousResourceCollection
     {
         $pipelines = Pipeline::query()
-            ->with(['nodes', 'owner'])
+            ->visibleTo($request->user())
+            ->with(['nodes', 'owner', 'permissions.role'])
             ->get();
 
         return PipelineResource::collection($pipelines);
     }
 
     /**
-     * Create a pipeline with its ordered nodes.
+     * Create a pipeline with its ordered nodes and access rules.
      *
      * POST /api/pipelines
      */
@@ -43,7 +45,7 @@ class PipelineController extends Controller
     {
         $pipeline = $this->pipelines->create($request->user(), $request->validated());
 
-        return PipelineResource::make($pipeline->load('owner'))
+        return PipelineResource::make($pipeline->load(['owner', 'permissions.role']))
             ->response()
             ->setStatusCode(201);
     }
@@ -55,19 +57,23 @@ class PipelineController extends Controller
      */
     public function show(Pipeline $pipeline): PipelineResource
     {
-        return PipelineResource::make($pipeline->load(['nodes', 'owner']));
+        Gate::authorize('view', $pipeline);
+
+        return PipelineResource::make($pipeline->load(['nodes', 'owner', 'permissions.role']));
     }
 
     /**
-     * Update a pipeline; a given node list replaces the existing one.
+     * Update a pipeline; given node or permission lists replace existing ones.
      *
      * PUT/PATCH /api/pipelines/{pipeline}
      */
     public function update(UpdatePipelineRequest $request, Pipeline $pipeline): PipelineResource
     {
+        Gate::authorize('update', $pipeline);
+
         $pipeline = $this->pipelines->update($pipeline, $request->validated());
 
-        return PipelineResource::make($pipeline->load('owner'));
+        return PipelineResource::make($pipeline->load(['owner', 'permissions.role']));
     }
 
     /**
@@ -77,6 +83,8 @@ class PipelineController extends Controller
      */
     public function destroy(Pipeline $pipeline): JsonResponse
     {
+        Gate::authorize('delete', $pipeline);
+
         $this->pipelines->delete($pipeline);
 
         return response()->json(null, 204);
@@ -89,6 +97,8 @@ class PipelineController extends Controller
      */
     public function run(Pipeline $pipeline): JsonResponse
     {
+        Gate::authorize('execute', $pipeline);
+
         $result = $this->runner->run($pipeline);
 
         if (! $result->succeeded()) {
