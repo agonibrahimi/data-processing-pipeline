@@ -1,0 +1,449 @@
+{
+  "info": {
+    "_postman_id": "b7e6d9c4-2f1a-4c8e-9a3d-data-pipeline",
+    "name": "Data Processing Pipeline API",
+    "description": "Complete request collection for the Data Processing Pipeline assignment.\n\nHow to use:\n1. Make sure the app is running (`./vendor/bin/sail up -d`) and seeded (`./vendor/bin/sail artisan migrate:fresh --seed`).\n2. Run one of the Authenticate requests first — the returned token is stored automatically and used by every other request.\n3. Explore. Demo users (password is always `password`): testuser (Admin), editor (Editor + Basic), basic (Basic).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost" },
+    { "key": "token", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": { "type": "text/javascript", "exec": [""] }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Authenticate as testuser (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"login\": \"testuser\",\n    \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/authenticate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "authenticate"]
+            },
+            "description": "Login works with username or email in the `login` field. The token is saved to the collection automatically."
+          }
+        },
+        {
+          "name": "Authenticate as editor (Editor + Basic)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"login\": \"editor@example.com\",\n    \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/authenticate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "authenticate"]
+            },
+            "description": "This example logs in by email instead of username."
+          }
+        },
+        {
+          "name": "Authenticate as basic (Basic)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"login\": \"basic\",\n    \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/authenticate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "authenticate"]
+            },
+            "description": "Log in as the least-privileged demo user, then retry the pipeline requests to see the permission system (fewer results, 403s on run)."
+          }
+        },
+        {
+          "name": "Invalid credentials (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"login\": \"testuser\",\n    \"password\": \"wrong\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/authenticate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "authenticate"]
+            }
+          }
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/user",
+              "host": ["{{base_url}}"],
+              "path": ["api", "user"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Pipelines",
+      "item": [
+        {
+          "name": "List all visible pipelines",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"]
+            },
+            "description": "Returns every pipeline the authenticated user owns or may read, including nodes and permissions."
+          }
+        },
+        {
+          "name": "Search by name",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all?name=adult",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"],
+              "query": [{ "key": "name", "value": "adult" }]
+            },
+            "description": "Partial, case-insensitive match on the pipeline name."
+          }
+        },
+        {
+          "name": "Search by node type",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all?node_type=sort",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"],
+              "query": [{ "key": "node_type", "value": "sort" }]
+            },
+            "description": "Pipelines that contain at least one node of the given type (import | transform | filter | sort | export)."
+          }
+        },
+        {
+          "name": "Search by field and value",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all?field=on_error&value=skip",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"],
+              "query": [
+                { "key": "field", "value": "on_error" },
+                { "key": "value", "value": "skip" }
+              ]
+            },
+            "description": "Attribute search. Allowed fields: name, description (partial match), on_error (exact match)."
+          }
+        },
+        {
+          "name": "Combined search criteria",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all?name=users&node_type=export",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"],
+              "query": [
+                { "key": "name", "value": "users" },
+                { "key": "node_type", "value": "export" }
+              ]
+            },
+            "description": "All criteria combine with logical AND."
+          }
+        },
+        {
+          "name": "Paginated listing",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all?per_page=2&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"],
+              "query": [
+                { "key": "per_page", "value": "2" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "description": "Pagination is opt-in: without per_page the full list is returned."
+          }
+        },
+        {
+          "name": "Show one pipeline",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "1"]
+            },
+            "description": "Requires read access (owner, matching role rule, or an all-roles rule)."
+          }
+        },
+        {
+          "name": "Create a pipeline",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"My new pipeline\",\n    \"description\": \"Uppercase adult users, newest first\",\n    \"on_error\": \"halt\",\n    \"nodes\": [\n        { \"type\": \"import\",    \"config\": { \"source\": \"file\", \"path\": \"demo/users.json\" } },\n        { \"type\": \"transform\", \"config\": { \"field\": \"name\", \"operation\": \"uppercase\" } },\n        { \"type\": \"filter\",    \"config\": { \"field\": \"age\", \"operator\": \">=\", \"value\": 18 } },\n        { \"type\": \"sort\",      \"config\": { \"field\": \"age\", \"direction\": \"desc\" } },\n        { \"type\": \"export\",    \"config\": { \"destination\": \"file\", \"path\": \"demo/my-output.json\" } }\n    ],\n    \"permissions\": [\n        { \"role\": \"Editor\", \"access\": \"write\" },\n        { \"role\": \"Editor\", \"access\": \"execute\" },\n        { \"role\": null,     \"access\": \"read\" }\n    ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/pipelines",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines"]
+            },
+            "description": "Node order in the array is execution order. permissions is optional (omit it for a private pipeline); \"role\": null grants the access to every role."
+          }
+        },
+        {
+          "name": "Update a pipeline",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"My renamed pipeline\",\n    \"nodes\": [\n        { \"type\": \"import\", \"config\": { \"source\": \"file\", \"path\": \"demo/users.json\" } },\n        { \"type\": \"sort\",   \"config\": { \"field\": \"name\", \"direction\": \"asc\" } }\n    ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/6",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "6"]
+            },
+            "description": "Requires write access. Sending nodes (or permissions) replaces the whole list; omitting them keeps the current ones. Adjust the id to the pipeline you created."
+          }
+        },
+        {
+          "name": "Delete a pipeline",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/6",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "6"]
+            },
+            "description": "Requires write access (or ownership). Nodes and permissions are deleted with it."
+          }
+        },
+        {
+          "name": "Validation error example (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Broken pipeline\",\n    \"on_error\": \"explode\",\n    \"nodes\": [\n        { \"type\": \"not-a-node\" }\n    ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/pipelines",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Run pipelines",
+      "item": [
+        {
+          "name": "Run #1 — file import → export",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "1"]
+            },
+            "description": "Imports demo/users.json, uppercases names, keeps adults, sorts by age desc, writes storage/app/demo/output.json. Response contains the final documents plus a per-node trace."
+          }
+        },
+        {
+          "name": "Run #2 — database import",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/2",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "2"]
+            },
+            "description": "Imports all rows from the users table and writes storage/app/demo/users-report.json."
+          }
+        },
+        {
+          "name": "Run #3 — HTTP API import",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/3",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "3"]
+            },
+            "description": "Imports from jsonplaceholder.typicode.com — requires internet access. No export node: the result only appears in the response."
+          }
+        },
+        {
+          "name": "Run #4 — database export",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/4",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "4"]
+            },
+            "description": "Applies a 10% raise and inserts the result into the demo_processed_salaries table (append-only — check the table afterwards)."
+          }
+        },
+        {
+          "name": "Run #5 — skip policy (faulty node bypassed)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "5"]
+            },
+            "description": "The second node is deliberately misconfigured. Because on_error is skip, the run still succeeds — see the failed status in the trace while data flows through."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Permission demos",
+      "description": "Run 'Authenticate as basic' first, then these two — the same endpoints behave differently for a low-privilege user.",
+      "item": [
+        {
+          "name": "As basic: list shows only 3 pipelines",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipeline/all",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipeline", "all"]
+            },
+            "description": "basic sees pipelines 1–3 (read granted via Basic role or all-roles rules) but not 4 or 5."
+          }
+        },
+        {
+          "name": "As basic: running pipeline 1 is forbidden (403)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/run/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "run", "1"]
+            },
+            "description": "Pipeline 1 is executable only by its owner and Editors — Basic gets a 403."
+          }
+        },
+        {
+          "name": "As basic: pipeline 5 is invisible (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/pipelines/5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "pipelines", "5"]
+            },
+            "description": "Pipeline 5 has no permission rules — only its owner (testuser) may access it."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -28,6 +28,10 @@ The API is now available at `http://localhost`.
 
 > Ports 80 and 3306 must be free; override with `APP_PORT` / `FORWARD_DB_PORT` in `.env` if needed.
 
+## Testing with Postman
+
+Import `docs/DataProcessingPipeline.postman_collection.json` into Postman. Run any **Authenticate** request first — the token is stored automatically and used by every other request. The collection covers all endpoints, search examples, the five demo pipeline runs, and permission-denial demos.
+
 ## Running tests
 
 ```bash
@@ -181,4 +185,13 @@ Which gives each demo user this view (owners always have full access):
 
 After authenticating, try `POST /api/pipelines/run/1` (or 2–5). After running #4, check the `demo_processed_salaries` table.
 
-*(This table grows as features are added.)*
+## Architecture
+
+Standard Laravel at the edges, a pure-PHP engine at the core:
+
+- **`app/Pipeline/`** — the execution engine, framework-agnostic and fully unit-tested. Node types implement one contract (`NodeHandler`); a registry maps type → handler, so **adding a node type is one class plus one registry line**. Import sources (file / database / HTTP) and export destinations (file / database) are adapters behind `DataSource` / `DataDestination` contracts. `PipelineExecutor` runs nodes sequentially and applies the pipeline's error policy (`halt` / `skip`), producing the per-node trace shown in run responses.
+- **`app/Services/`** — use-case layer: `PipelineService` (CRUD with transactions), `PipelineRunner` (DB models → engine), `PipelineSearch/` (composable search filters — one class per criterion).
+- **`app/Http/`** — thin controllers, form-request validation, API resources for consistent JSON.
+- **`app/Policies/PipelinePolicy.php`** — data-driven authorization evaluated from `pipeline_permissions` (owner always allowed; write implies read; NULL role = all roles).
+- **Tests** — unit tests cover every engine operation and failure mode without booting the framework; feature tests cover every endpoint including the full permission matrix.
+
