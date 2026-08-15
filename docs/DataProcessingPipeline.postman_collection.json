@@ -11,7 +11,8 @@
   },
   "variable": [
     { "key": "base_url", "value": "http://localhost" },
-    { "key": "token", "value": "" }
+    { "key": "token", "value": "" },
+    { "key": "role_id", "value": "" }
   ],
   "event": [
     {
@@ -441,6 +442,181 @@
               "path": ["api", "pipelines", "5"]
             },
             "description": "Pipeline 5 has no permission rules — only its owner (testuser) may access it."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Roles",
+      "description": "Admin-only role management: role CRUD plus assigning roles to users. Authenticate as testuser (Admin) first — every request here returns 403 for non-admins. Seeded ids after migrate:fresh --seed: roles Admin=1, Editor=2, Basic=3; users testuser=1, editor=2, basic=3.",
+      "item": [
+        {
+          "name": "List roles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/roles",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles"]
+            },
+            "description": "Lists all roles ordered by name, each with a users_count and a built_in flag."
+          }
+        },
+        {
+          "name": "Show a role",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/roles/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles", "1"]
+            },
+            "description": "Shows a single role together with the users assigned to it."
+          }
+        },
+        {
+          "name": "Create a role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('role_id', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Analyst\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/roles",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles"]
+            },
+            "description": "Creates a role. The name must be unique. The new id is saved to the role_id collection variable for the rename/delete requests below."
+          }
+        },
+        {
+          "name": "Rename a role",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Senior Analyst\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/roles/{{role_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles", "{{role_id}}"]
+            },
+            "description": "Renames the custom role created above. Run 'Create a role' first so role_id is set."
+          }
+        },
+        {
+          "name": "Rename a built-in role (422)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Superuser\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/roles/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles", "1"]
+            },
+            "description": "The Admin, Editor and Basic roles are built-in and cannot be renamed or deleted — returns 422 to protect pipeline permissions that reference them."
+          }
+        },
+        {
+          "name": "Delete a role",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/roles/{{role_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "roles", "{{role_id}}"]
+            },
+            "description": "Deletes the custom role created above (204 No Content). Built-in roles return 422."
+          }
+        },
+        {
+          "name": "Assign roles to a user (add)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"role_ids\": [2]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/users/3/roles",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "3", "roles"]
+            },
+            "description": "Adds the given roles to a user, keeping any already assigned. Here it grants the Editor role (id 2) to the basic user (id 3). Returns the user with their full roles list."
+          }
+        },
+        {
+          "name": "Replace a user's roles (sync)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"role_ids\": [3]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/users/3/roles",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "3", "roles"]
+            },
+            "description": "Replaces the user's roles with exactly the given set (an empty array clears them all). Here it resets the basic user (id 3) to just the Basic role (id 3)."
+          }
+        },
+        {
+          "name": "Remove one role from a user",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/users/2/roles/3",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "2", "roles", "3"]
+            },
+            "description": "Detaches a single role. Here it removes the Basic role (id 3) from the editor user (id 2). Returns 204 No Content."
+          }
+        },
+        {
+          "name": "Last-admin guard (422)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/users/1/roles/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "1", "roles", "1"]
+            },
+            "description": "Attempts to remove the Admin role (id 1) from testuser (id 1), the only administrator. Blocked with 422 so the system can never be left without an admin. (The same guard applies to a sync that omits the Admin role.)"
           }
         }
       ]
